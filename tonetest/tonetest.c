@@ -162,7 +162,7 @@ static int StartTone(void)
     UInt32 i, cmdPhys;
     long n;
 
-    gBuffer = (UInt8 *)MemAllocatePhysicallyContiguous(kAllocSize);
+    gBuffer = (UInt8 *)MemAllocatePhysicallyContiguous(kAllocSize, true);
     if (!gBuffer) return 0;
     gPrep.options = kIOLogicalRanges | kIOIsOutput;
     gPrep.addressSpace = kCurrentAddressSpaceID;
@@ -225,7 +225,7 @@ static int FindMacIO(void)
 {
     RegEntryIter cookie;
     RegEntryID entry;
-    RegEntryIterationDone done = false;
+    Boolean done = false;
     UInt32 address = 0;
     RegPropertyValueSize size = sizeof(address);
     int found = 0;
