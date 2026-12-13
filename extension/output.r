@@ -18,4 +18,6 @@ data 'STR ' (128, purgeable) {
     $"0E" "iBook Speakers"
 };
 
-read 'PPCc' (128, sysheap, locked) "iBookSound.pef";
+data 'PPCc' (128, sysheap, locked) {
+    $("iBookSound.pef")
+};
