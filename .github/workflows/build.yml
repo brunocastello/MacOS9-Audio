@@ -44,6 +44,7 @@ jobs:
               cp /tmp/build/SoundTree.bin out/
               cp /tmp/build/SoundOutput.bin out/
               cp /tmp/build/iBookSound.bin out/
+              cp /tmp/build/SoundCheck.bin out/
             '
           ls -l out
           # the name the file gets on the Mac

@@ -301,8 +301,7 @@ static ComponentResult InitOutputDevice(void)
     return err;
 }
 
-/* the entry point of the code resource */
-pascal ComponentResult Dispatch(ComponentParameters *cp, Handle storage)
+static pascal ComponentResult Dispatch(ComponentParameters *cp, Handle storage)
 {
     short what = cp->what;
     (void)storage;
@@ -347,3 +346,8 @@ pascal ComponentResult Dispatch(ComponentParameters *cp, Handle storage)
         return badComponentSelector;
     }
 }
+
+/* The entry point of the code resource. The Component Manager calls it as a universal procedure pointer,
+ * so it has to be a routine descriptor, not the PowerPC function itself (Apple TN 1004). Calling the
+ * function directly is what hung the first version at startup. */
+RoutineDescriptor MainRD = BUILD_ROUTINE_DESCRIPTOR(uppComponentRoutineProcInfo, Dispatch);

@@ -3,7 +3,7 @@
 data 'thng' (128, "iBook Sound", purgeable) {
     $"73646576" $"69426B53" $"5450736E"     /* type, subtype, manufacturer */
     $"80000000" $"00000000"                 /* wants the register message; mask */
-    $"50504363" $"0080"                     /* code: 'PPCc' 128 */
+    $"00000000" $"0000"                     /* no 68K code: PowerPC only, see below */
     $"53545220" $"0080"                     /* name: 'STR ' 128 */
     $"00000000" $"0000"                     /* no info string */
     $"00000000" $"0000"                     /* no icon */

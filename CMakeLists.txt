@@ -15,7 +15,7 @@ target_link_libraries(SoundOutput NameRegistryLib DriverServicesLib SoundLib)
 # ---- the extension: a Component Manager file (type 'thng') for the Extensions folder ----
 add_library(iBookSoundLib SHARED extension/output.c)
 set_target_properties(iBookSoundLib PROPERTIES
-    LINK_FLAGS "-Wl,-eDispatch -Wl,-bE:${CMAKE_CURRENT_SOURCE_DIR}/extension/output.exp"
+    LINK_FLAGS "-Wl,-eMainRD -Wl,-bE:${CMAKE_CURRENT_SOURCE_DIR}/extension/output.exp"
     LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/extension/output.exp")
 target_link_libraries(iBookSoundLib NameRegistryLib DriverServicesLib SoundLib InterfaceLib)
 add_custom_command(OUTPUT iBookSound.pef
@@ -27,3 +27,6 @@ add_custom_command(OUTPUT iBookSound.bin
     DEPENDS iBookSound.pef ${CMAKE_CURRENT_SOURCE_DIR}/extension/output.r
     VERBATIM)
 add_custom_target(iBookSound ALL DEPENDS iBookSound.bin)
+
+add_application(SoundCheck check/check.c TYPE "APPL" CREATOR "SndC")
+target_link_libraries(SoundCheck SoundLib)
