@@ -16,7 +16,7 @@
 #include <NameRegistry.h>
 #include <DriverServices.h>
 #include <MixedMode.h>
-#include <Shutdown.h>
+#include <ShutDown.h>
 #include "../common/hardware.h"
 #include "../common/diag.h"
 
