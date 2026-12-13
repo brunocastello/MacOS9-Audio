@@ -603,3 +603,13 @@ and the looped DBDMA ran. Headphones: still to be sorted out.
 **`headphone-mute` (0x6F) is also active LOW**: driven high (`0x05`) the headphones play, low or released they
 are silent. So: headphones in (`headphone-detect` bit 1 clear) = 0x6F high, 0x70 low; no jack = 0x6F low,
 0x70 high. Open: with the left channel alone only a thin whistle was heard, the right channel was full.
+
+## Stage 1: the Sound Manager plays through our component (2026-12-13)
+
+`SoundOutput` registered an `sdev` component on the iBook. The device showed up in the Sound control panel, and
+system sounds, alerts and video sound then played through the speakers, with Virtual Memory off. From the log:
+2031 blocks with sound, no source errors.
+
+- Sound tried from the program before the Sound control panel had been opened was silent, and the program's own
+  channel got error -201. `SetDefaultComponent` alone does not appear to make the device the current output.
+- Delegated `GetInfo` requests for `hmap` (-205) and `cmfa` (-231) fail in the mixer and are harmless.
