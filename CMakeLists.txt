@@ -8,3 +8,6 @@ target_link_libraries(SoundTest NameRegistryLib DriverServicesLib)
 
 add_application(SoundTree regdump/regdump.c TYPE "APPL" CREATOR "SndR")
 target_link_libraries(SoundTree NameRegistryLib)
+
+add_application(SoundOutput stage1/output.c TYPE "APPL" CREATOR "SndO")
+target_link_libraries(SoundOutput NameRegistryLib DriverServicesLib SoundLib)

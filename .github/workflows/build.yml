@@ -42,6 +42,7 @@ jobs:
               cmake --build /tmp/build
               cp /tmp/build/SoundTest.bin out/
               cp /tmp/build/SoundTree.bin out/
+              cp /tmp/build/SoundOutput.bin out/
             '
           ls -l out
 
