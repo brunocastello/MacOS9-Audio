@@ -619,3 +619,10 @@ system sounds, alerts and video sound then played through the speakers, with Vir
 A `thng` file for the Extensions folder. Differences from `SoundOutput`: memory, codec, DMA and timer are set up
 in `InitOutputDevice` and undone at the last close; the timer also switches speakers and headphones; volume and
 mute are kept as a sound preference; it registers only where the `sound` node has layout-id 80.
+
+### The first extension hung the startup
+
+Its code resource's PEF main symbol was the PowerPC function. The Component Manager calls the entry point as a
+universal procedure pointer, so main has to be a routine descriptor (TN 1004); this is the likely cause, not yet
+confirmed on the iBook. Fixed, and `check/` registers the file from an application so that a fault shows up
+before the file goes into Extensions again.
