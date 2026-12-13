@@ -590,3 +590,10 @@ Sections 6.3 and 9 are wrong on one point: the **Apple Audio Extension** (in Ext
 or ROM) does contain a `SnapperPlugin` for the TAS3004, next to `I2SAudioPlugin` and `TumblerPlugin`, and
 reads `audio-gpio`, `audio-gpio-active-state`, `amp-mute` and `audio-hw-reset`. Naming
 `AAPL,sndhw-frag-name = SnapperPlugin` was never tried.
+
+## First sound (2026-12-13)
+
+**The speaker line (`amp-mute`, 0x70) is active LOW.** With it driven high (`0x05`) the tone was audible on the
+speakers, with `headphone-mute` either way; with it low (`0x04`, as the firmware leaves it) silence. Sections
+3.2 and 5 assumed the opposite, and that was why nothing was heard. All nine codec writes were acknowledged
+and the looped DBDMA ran. Headphones: still to be sorted out.

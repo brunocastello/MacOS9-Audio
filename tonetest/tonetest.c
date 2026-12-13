@@ -42,8 +42,7 @@
 #define kActive     0x0400UL
 
 #define kRate       44100
-#define kPeriod     100                 /* frames: 441 Hz */
-#define kFrames     4410                /* 0.1 s */
+#define kFrames     4400                /* whole periods of both tones, so the loop has no click */
 #define kBytes      (kFrames * 4)
 #define kCmdOffset  20480
 #define kAllocSize  24576
@@ -59,6 +58,7 @@ static PhysicalAddress gPhys[kPages];
 static int gPrepared = 0, gPlaying = 0;
 static UInt8 gHpWas, gAmpWas;
 static int gSetting = 0;                /* 0 = as found, 1..4 = the four combinations */
+static int gSilent = 0, gHigh = 0;
 static char gCodecResult[200] = "";
 static char gMessage[120] = "";
 
@@ -156,10 +156,22 @@ static void SetUpCodec(void)
 }
 
 /* ---- the tone ---- */
+/* A triangle wave, about a fifth of full scale, the same in both ears; samples are big endian.
+ * 441 Hz, or an octave higher; or silence. */
+static void FillTone(void)
+{
+    SInt16 *sample = (SInt16 *)gBuffer;
+    long i, period = gHigh ? 50 : 100;
+    for (i = 0; i < kFrames; i++) {
+        long k = i % period, v = (k < period / 2 ? k : period - k) * (100 / period);
+        sample[2 * i] = sample[2 * i + 1] = gSilent ? 0 : (SInt16)((v - 25) * 260);
+    }
+    (void)FlushProcessorCache(kCurrentAddressSpaceID, gBuffer, kBytes);
+}
+
 static int StartTone(void)
 {
-    SInt16 *sample;
-    UInt32 i, cmdPhys;
+    UInt32 cmdPhys;
     long n;
 
     gBuffer = (UInt8 *)MemAllocatePhysicallyContiguous(kAllocSize, true);
@@ -174,12 +186,7 @@ static int StartTone(void)
     gPrepared = 1;
     if (gPrep.lengthPrepared < kAllocSize) return 0;
 
-    /* a triangle wave, about a fifth of full scale, the same in both ears; samples are big endian */
-    sample = (SInt16 *)gBuffer;
-    for (i = 0; i < kFrames; i++) {
-        long k = (long)(i % kPeriod), v = k < 50 ? k : 100 - k;
-        sample[2 * i] = sample[2 * i + 1] = (SInt16)((v - 25) * 260);
-    }
+    FillTone();
 
     cmdPhys = (UInt32)gPhys[0] + kCmdOffset;
     gCmd = (volatile Dbdma *)(gBuffer + kCmdOffset);
@@ -253,10 +260,10 @@ static int BuildLine(int i)
 {
     gLen = 0;
     switch (i) {
-    case 0: Put("Sound Test 1: a steady tone should be playing."); break;
-    case 1: Put("Press 1, 2, 3 or 4 and listen a few seconds to each. 0 = as it was."); break;
-    case 2: Put("Do it with the speakers, then plug headphones in and do it again."); break;
-    case 3: Put(""); break;
+    case 0: Put("Sound Test 2: speakers are on in settings 2 and 4."); break;
+    case 1: Put("Plug in headphones (not on your ears yet). Press 1 to 4 to change the lines, 0 = as found."); break;
+    case 2: Put("SPACE = tone off / on      P = low / high tone. Does the whistle follow them?"); break;
+    case 3: Put(gSilent ? "Tone: OFF" : gHigh ? "Tone: high" : "Tone: low"); break;
     case 4:
         Put("Setting now: "); gLine[gLen++] = (char)('0' + gSetting);
         Put(gSetting ? "" : " (as found)");
@@ -311,7 +318,7 @@ static void Save(void)
         (void)FSMakeFSSpec(vRef, dir, "\pSound Log", &spec);
         (void)FSpDelete(&spec);
         if (FSpCreate(&spec, 'ttxt', 'TEXT', smSystemScript) == noErr && FSpOpenDF(&spec, fsWrPerm, &ref) == noErr) {
-            for (i = 4; i <= 8; i++) {
+            for (i = 3; i <= 8; i++) {
                 (void)BuildLine(i);
                 gLine[gLen++] = '\r';
                 n = gLen;
@@ -366,6 +373,8 @@ int main(void)
                 char c = e.message & charCodeMask;
                 if (c == 'q' || c == 'Q') done = true;
                 else if (gBase && c >= '0' && c <= '4') SetMutes(c - '0');
+                else if (gPlaying && c == ' ') { gSilent = !gSilent; FillTone(); }
+                else if (gPlaying && (c == 'p' || c == 'P')) { gHigh = !gHigh; FillTone(); }
                 else if (gBase && (c == 's' || c == 'S')) Save();
                 Draw(w);
             } else if (e.what == mouseDown) {
