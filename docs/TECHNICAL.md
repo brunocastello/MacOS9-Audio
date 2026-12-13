@@ -613,3 +613,9 @@ system sounds, alerts and video sound then played through the speakers, with Vir
 - Sound tried from the program before the Sound control panel had been opened was silent, and the program's own
   channel got error -201. `SetDefaultComponent` alone does not appear to make the device the current output.
 - Delegated `GetInfo` requests for `hmap` (-205) and `cmfa` (-231) fail in the mixer and are harmless.
+
+## Stage 2: the extension (`extension/`), not yet tested
+
+A `thng` file for the Extensions folder. Differences from `SoundOutput`: memory, codec, DMA and timer are set up
+in `InitOutputDevice` and undone at the last close; the timer also switches speakers and headphones; volume and
+mute are kept as a sound preference; it registers only where the `sound` node has layout-id 80.

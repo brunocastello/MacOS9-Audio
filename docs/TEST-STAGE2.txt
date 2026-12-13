@@ -1,0 +1,22 @@
+TESTE DA ETAPA 2 - extensao iBook Sound
+
+Se algo der errado no boot: reinicie segurando Shift (extensoes desligadas),
+tire "iBook Sound" da pasta Extensions e reinicie.
+
+Instalar
+1. Deixe a Virtual Memory como está (Off) e tire o fone.
+2. Expanda iBookSound.bin (StuffIt Expander).
+3. Arraste "iBook Sound" para System Folder > Extensions.
+4. Reinicie. NAO abra mais o SoundOutput nem o SoundTest com a extensao instalada.
+
+Testar (Virtual Memory Off)
+5. ANTES de abrir o painel Sound, toque um video. Saiu som?
+6. Abra Sound. "iBook Speakers" esta em Output? Os alertas tocam?
+7. Coloque o volume pela metade e reinicie. O volume continuou pela metade?
+8. Com um video tocando, conecte o fone e depois tire. O som mudou de um para o outro?
+
+Testar (Virtual Memory On)
+9. Control Panels > Memory > Virtual Memory: On. Reinicie.
+10. Toque um video e use outros programas ao mesmo tempo. Som normal, sem travar?
+
+Me diga o resultado de 5 a 10.
