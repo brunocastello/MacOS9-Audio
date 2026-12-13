@@ -59,6 +59,8 @@ static int gPrepared = 0, gPlaying = 0;
 static UInt8 gHpWas, gAmpWas;
 static int gSetting = 0;                /* 0 = as found, 1..4 = the four combinations */
 static int gSilent = 0, gHigh = 0;
+static int gEars = 0;                   /* 0 both, 1 left, 2 right, 3 opposite phase */
+static int gHpPin = 0;                  /* what H last set: 0 nothing, else 1..3 */
 static char gCodecResult[200] = "";
 static char gMessage[120] = "";
 
@@ -164,7 +166,9 @@ static void FillTone(void)
     long i, period = gHigh ? 50 : 100;
     for (i = 0; i < kFrames; i++) {
         long k = i % period, v = (k < period / 2 ? k : period - k) * (100 / period);
-        sample[2 * i] = sample[2 * i + 1] = gSilent ? 0 : (SInt16)((v - 25) * 260);
+        SInt16 s = gSilent ? 0 : (SInt16)((v - 25) * 260);
+        sample[2 * i] = gEars == 2 ? 0 : s;
+        sample[2 * i + 1] = gEars == 1 ? 0 : gEars == 3 ? (SInt16)-s : s;
     }
     (void)FlushProcessorCache(kCurrentAddressSpaceID, gBuffer, kBytes);
 }
@@ -251,8 +255,17 @@ static const UInt8 kCombos[4][2] = { { 0x05, 0x04 }, { 0x05, 0x05 }, { 0x04, 0x0
 static void SetMutes(int setting)
 {
     gSetting = setting;
+    gHpPin = 0;
     Write8(kHpMute, setting ? kCombos[setting - 1][0] : gHpWas);
     Write8(kAmpMute, setting ? kCombos[setting - 1][1] : gAmpWas);
+}
+
+/* The headphone line alone: driven high, driven low, or not driven at all. */
+static void NextHpPin(void)
+{
+    static const UInt8 kStates[3] = { 0x05, 0x04, 0x00 };
+    Write8(kHpMute, kStates[gHpPin % 3]);
+    gHpPin = gHpPin % 3 + 1;
 }
 
 /* ---- the window and the log ---- */
@@ -260,10 +273,14 @@ static int BuildLine(int i)
 {
     gLen = 0;
     switch (i) {
-    case 0: Put("Sound Test 2: speakers are on in settings 2 and 4."); break;
-    case 1: Put("Plug in headphones (not on your ears yet). Press 1 to 4 to change the lines, 0 = as found."); break;
-    case 2: Put("SPACE = tone off / on      P = low / high tone. Does the whistle follow them?"); break;
-    case 3: Put(gSilent ? "Tone: OFF" : gHigh ? "Tone: high" : "Tone: low"); break;
+    case 0: Put("Sound Test 3: find the headphones. They matter here, not the speakers."); break;
+    case 1: Put("1 to 4 = mute lines (0 = as found)    H = headphone line alone: high, low, released"); break;
+    case 2: Put("T = tone in: both ears, left, right, opposite      P = pitch    SPACE = off / on"); break;
+    case 3:
+        Put(gSilent ? "Tone: OFF" : gHigh ? "Tone: high" : "Tone: low");
+        Put(gEars == 1 ? ", LEFT only" : gEars == 2 ? ", RIGHT only" : gEars == 3 ? ", OPPOSITE phase" : ", both ears");
+        if (gHpPin) Put(gHpPin == 1 ? "    H: high" : gHpPin == 2 ? "    H: low" : "    H: released");
+        break;
     case 4:
         Put("Setting now: "); gLine[gLen++] = (char)('0' + gSetting);
         Put(gSetting ? "" : " (as found)");
@@ -375,6 +392,8 @@ int main(void)
                 else if (gBase && c >= '0' && c <= '4') SetMutes(c - '0');
                 else if (gPlaying && c == ' ') { gSilent = !gSilent; FillTone(); }
                 else if (gPlaying && (c == 'p' || c == 'P')) { gHigh = !gHigh; FillTone(); }
+                else if (gPlaying && (c == 't' || c == 'T')) { gEars = (gEars + 1) % 4; FillTone(); }
+                else if (gBase && (c == 'h' || c == 'H')) NextHpPin();
                 else if (gBase && (c == 's' || c == 'S')) Save();
                 Draw(w);
             } else if (e.what == mouseDown) {
