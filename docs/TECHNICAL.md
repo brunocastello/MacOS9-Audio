@@ -626,3 +626,9 @@ Its code resource's PEF main symbol was the PowerPC function. The Component Mana
 universal procedure pointer, so main has to be a routine descriptor (TN 1004); this is the likely cause, not yet
 confirmed on the iBook. Fixed, and `check/` registers the file from an application so that a fault shows up
 before the file goes into Extensions again.
+
+SoundCheck then passed on the iBook (register, open, InitOutputDevice, close all 0); unregistering gave -3001
+because the Sound Manager still had the component open. So the routine descriptor was the fix for the hang.
+
+1.0b1 adds: the volume's low word is the left channel and the high word the right (Inside Macintosh: Sound;
+they were swapped), a component icon and family, a custom file icon and a `vers` resource.
