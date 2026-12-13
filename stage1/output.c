@@ -304,7 +304,7 @@ static void PutNum(long v)
 static ComponentResult gRegisterError = -1;
 static long gDefaultError = -1, gBeeps = 0, gPlayError = 0;
 
-static void Status(int line)
+static void Describe(int line)
 {
     gTextLen = 0;
     if (line == 0) { Put("codec write failures "); PutNum(gCodecFailures); Put("   component registered "); PutNum(gRegisterError == noErr); Put("   made default, result "); PutNum(gDefaultError); }
@@ -323,7 +323,7 @@ static void SaveLog(void)
     (void)FSMakeFSSpec(vRef, dir, "\pOutput Log", &spec);
     (void)FSpDelete(&spec);
     if (FSpCreate(&spec, 'ttxt', 'TEXT', smSystemScript) != noErr || FSpOpenDF(&spec, fsWrPerm, &ref) != noErr) return;
-    for (i = 0; i < 4; i++) { Status(i); gText[gTextLen++] = '\r'; n = gTextLen; (void)FSWrite(ref, &n, gText); }
+    for (i = 0; i < 4; i++) { Describe(i); gText[gTextLen++] = '\r'; n = gTextLen; (void)FSWrite(ref, &n, gText); }
     for (i = 0; i < count; i++) {
         const Entry *e = &gLog[i];
         gTextLen = 0;
@@ -392,7 +392,7 @@ static void Draw(WindowPtr w)
     EraseRect(&w->portRect);
     TextSize(12);
     for (i = 0; i < 3; i++) { for (n = 0; kHelp[i][n]; n++) {} MoveTo(16, 24 + i * 16); DrawText(kHelp[i], 0, n); }
-    for (i = 0; i < 4; i++) { Status(i); MoveTo(16, 90 + i * 16); DrawText(gText, 0, gTextLen); }
+    for (i = 0; i < 4; i++) { Describe(i); MoveTo(16, 90 + i * 16); DrawText(gText, 0, gTextLen); }
 }
 
 int main(void)
