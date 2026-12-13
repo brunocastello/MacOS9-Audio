@@ -73,7 +73,7 @@ static long Dump(void)
     while (RegistryEntryIterate(&cookie, op, &entry, &done) == noErr && !done) {
         RegPathNameSize size = 0;
         op = kRegIterContinue;
-        if (RegistryCStrEntryToPathSize(&entry, &size) == noErr && size < sizeof(path) &&
+        if (RegistryEntryToPathSize(&entry, &size) == noErr && size < sizeof(path) &&
             RegistryCStrEntryToPath(&entry, path, sizeof(path)) == noErr && Has(path, "mac-io")) {
             Put(path); End();
             Properties(&entry);
