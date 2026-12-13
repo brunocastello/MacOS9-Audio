@@ -33,7 +33,7 @@ static int Has(const char *s, const char *part)
 static void Properties(const RegEntryID *entry)
 {
     RegPropertyIter cookie;
-    RegPropertyName name;
+    static char name[kRegMaximumPropertyNameLength + 1];
     Boolean done = false;
     static UInt8 value[1024];
     if (RegistryPropertyIterateCreate(entry, &cookie) != noErr) return;
