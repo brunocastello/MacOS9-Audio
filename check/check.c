@@ -262,8 +262,7 @@ int main(void)
 
     if (FindFolder(kOnSystemDisk, kDesktopFolderType, kDontCreateFolder, &gVRef, &gDir) != noErr) return 0;
     (void)FSMakeFSSpec(gVRef, gDir, "\pCheck Log", &gLog);
-    (void)FSpDelete(&gLog);
-    (void)FSpCreate(&gLog, 'ttxt', 'TEXT', smSystemScript);
+    (void)FSpCreate(&gLog, 'ttxt', 'TEXT', smSystemScript);     /* kept if there: a crash's trace stays */
 
     want.componentType = 'sdev';
     want.componentSubType = 'iBkS';
@@ -272,6 +271,7 @@ int main(void)
     want.componentFlagsMask = 0;
     component = FindNextComponent(0, &want);
     installed = component != 0;
+    Say("---- a new run ----");
     SayN("extension already installed", installed);
     if (!installed) {
         err = FSMakeFSSpec(gVRef, gDir, "\piBook Sound", &file);
