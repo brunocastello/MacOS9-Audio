@@ -57,7 +57,7 @@ static int PutNum(char *line, int n, long value)
     return n;
 }
 
-static void Line(char *line, int n)
+static void Emit(char *line, int n)
 {
     short ref;
     long count;
@@ -78,8 +78,8 @@ static void Line(char *line, int n)
     (void)FlushVol(NULL, gVRef);
 }
 
-static void Say(const char *text) { char l[130]; Line(l, Put(l, 0, text)); }
-static void SayN(const char *text, long v) { char l[130]; Line(l, PutNum(l, Put(l, 0, text), v)); }
+static void Say(const char *text) { char l[130]; Emit(l, Put(l, 0, text)); }
+static void SayN(const char *text, long v) { char l[130]; Emit(l, PutNum(l, Put(l, 0, text), v)); }
 
 static void SayDiag(const char *when)
 {
@@ -94,7 +94,7 @@ static void SayDiag(const char *when)
     n = PutNum(l, Put(l, n, "  jack changes"), d.switches);
     n = PutNum(l, Put(l, n, "  opens"), d.opens);
     n = PutNum(l, Put(l, n, "  data in system heap"), d.data >= d.sysStart && d.data < d.sysEnd);
-    Line(l, n);
+    Emit(l, n);
 }
 
 static void Wait(long ticks)
