@@ -1,0 +1,11 @@
+# Mac OS 9 sound for the iBook G4 (mid 2005)
+
+Work in progress: there is no sound yet. Written with the help of AI (Claude).
+
+The 12" iBook G4 (PowerBook6,7) has a TAS3004 codec that Mac OS 9 does not drive, so the Sound control
+panel lists no output device.
+
+- `tonetest/`: plays a tone straight through the hardware.
+- `docs/TECHNICAL.md`: what is known about the hardware and what was tried.
+
+GitHub Actions builds with [Retro68](https://github.com/autc04/Retro68).

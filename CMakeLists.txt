@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.13)
+project(MacOS9Audio C)
+set(CMAKE_C_STANDARD 99)
+add_compile_options(-Wno-multichar -Wall)
+
+add_application(SoundTest tonetest/tonetest.c TYPE "APPL" CREATOR "SndT")
+target_link_libraries(SoundTest NameRegistryLib DriverServicesLib)
