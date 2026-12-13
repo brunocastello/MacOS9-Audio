@@ -16,7 +16,9 @@
 #include <NameRegistry.h>
 #include <DriverServices.h>
 #include <MixedMode.h>
+#include <Shutdown.h>
 #include "../common/hardware.h"
+#include "../common/diag.h"
 
 #define kBlockFrames 1024                       /* 23 ms; one memory page */
 #define kBlockBytes  (kBlockFrames * 4)
@@ -48,6 +50,10 @@ static UInt8 gOldHp, gOldAmp;
 static int gPlugged = -1;
 static long gVolume = kFullVolume;
 static short gMute = 0;
+static int gDirty = 0;                          /* volume or mute changed and not yet saved */
+static int gSeen = -1, gSeenFor = 0;            /* the jack as last read, and for how many ticks */
+static int gShutdownInstalled = 0;
+static long gBlocks = 0, gWithSound = 0, gSwitches = 0;
 
 /* ---- is this the machine? ---- */
 static int IsOurMachine(void)
@@ -79,9 +85,14 @@ static void LoadSettings(void)
     DisposeHandle(h);
 }
 
+/* Allocates and writes a file: only from calls that can never come at interrupt time (the last close and
+ * the shutdown procedure), which SetInfo is not promised to be. */
 static void SaveSettings(void)
 {
-    Handle h = NewHandle(sizeof(Settings));
+    Handle h;
+    if (!gDirty) return;
+    gDirty = 0;
+    h = NewHandle(sizeof(Settings));
     if (!h) return;
     ((Settings *)*h)->volume = gVolume;
     ((Settings *)*h)->mute = gMute;
@@ -129,6 +140,8 @@ static void FillBlock(int block)
         done += n;
         gLeft -= n;
     }
+    gBlocks++;
+    if (done) gWithSound++;
     for (i = 2 * done; i < 2 * kBlockFrames; i++) out[i] = 0;
     (void)FlushProcessorCache(kCurrentAddressSpaceID, out, kBlockBytes);
 }
@@ -136,11 +149,15 @@ static void FillBlock(int block)
 /* headphones in: their line on, speakers off; otherwise the other way round (both lines: high = on) */
 static void Route(void)
 {
-    int plugged = !(Read8(kHpDetect) & 2);
-    if (plugged == gPlugged) return;
-    gPlugged = plugged;
-    Write8(kHpMute, plugged ? 0x05 : 0x04);
-    Write8(kAmpMute, plugged ? 0x04 : 0x05);
+    int now = !(Read8(kHpDetect) & 2);
+    if (now != gSeen) { gSeen = now; gSeenFor = 0; }
+    else if (gSeenFor < 1000) gSeenFor++;
+    /* at once after starting; later only when the jack has held still for some 50 ms */
+    if (now == gPlugged || (gPlugged != -1 && gSeenFor < 10)) return;
+    if (gPlugged != -1) gSwitches++;
+    gPlugged = now;
+    Write8(kHpMute, now ? 0x05 : 0x04);
+    Write8(kAmpMute, now ? 0x04 : 0x05);
 }
 
 static pascal void Tick(TMTaskPtr task)
@@ -157,9 +174,28 @@ static pascal void Tick(TMTaskPtr task)
 }
 
 /* ---- starting and stopping the hardware, at task time ---- */
+
+/* Restart and power off do not close the device: stop the timer and the DMA before the system goes. */
+static pascal void OnShutDown(short stage)
+{
+    long n;
+    (void)stage;
+    gMixer = 0;
+    if (gTimerUPP) RmvTime((QElemPtr)&gTimer);
+    if (gCmd) {
+        Write32LE(kDmaOut + kDmaControl, (kRun | kPause | kFlush | kWake) << 16);
+        for (n = 0; n < 400000 && (Read32LE(kDmaOut + kDmaStatus) & kActive); n++) {}
+        Write8(kHpMute, gOldHp);
+        Write8(kAmpMute, gOldAmp);
+    }
+    SaveSettings();
+}
+static RoutineDescriptor gShutDownRD = BUILD_ROUTINE_DESCRIPTOR(uppShutDwnProcInfo, OnShutDown);
+
 static void StopHardware(void)
 {
     long n;
+    if (gShutdownInstalled) { ShutDwnRemove((ShutDwnUPP)&gShutDownRD); gShutdownInstalled = 0; }
     if (gTimerUPP) {
         RmvTime((QElemPtr)&gTimer);
         DisposeTimerUPP(gTimerUPP);
@@ -216,7 +252,8 @@ static int StartHardware(void)
     Write32LE(kDmaOut + kDmaCmdHi, 0);
     Write32LE(kDmaOut + kDmaCmdLo, gCmdPhys);
     Write32LE(kDmaOut + kDmaControl, ((kRun | kWake) << 16) | (kRun | kWake));
-    gPlugged = -1;
+    gPlugged = gSeen = -1;
+    gBlocks = gWithSound = gSwitches = 0;
     Route();
 
     zone = GetZone();                                   /* the descriptor must outlive any application */
@@ -229,6 +266,8 @@ static int StartHardware(void)
     gTimer.tmReserved = 0;
     InsXTime((QElemPtr)&gTimer);
     PrimeTime((QElemPtr)&gTimer, 5);
+    ShutDwnInstall((ShutDwnUPP)&gShutDownRD, sdOnUnmount);
+    gShutdownInstalled = 1;
     return 1;
 }
 
@@ -262,6 +301,18 @@ static ComponentResult GetInfo(SoundSource source, OSType selector, void *p)
     case siHardwareVolumeSteps:     *(short *)p = 7; return noErr;
     case siHardwareBusy:            *(short *)p = 0; return noErr;
     case siHardwareFormat:          BlockMoveData(&gFormat, p, sizeof(gFormat)); return noErr;
+    case kDiagSelector: {
+        Diag *d = (Diag *)p;
+        d->blocks = gBlocks;
+        d->withSound = gWithSound;
+        d->switches = gSwitches;
+        d->plugged = gPlugged;
+        d->opens = gOpenCount;
+        d->data = (unsigned long)&gOpenCount;
+        d->sysStart = (unsigned long)SystemZone();
+        d->sysEnd = (unsigned long)SystemZone()->bkLim;
+        return noErr;
+    }
     default:
         return gMixer ? SoundComponentGetInfo(gMixer, source, selector, p) : siUnknownInfoType;
     }
@@ -274,9 +325,9 @@ static ComponentResult SetInfo(SoundSource source, OSType selector, void *p)
     case siNumberChannels:  return (long)p == 2 ? noErr : notEnoughHardwareErr;
     case siSampleRate:      return (UInt32)p == kRate44100 ? noErr : siInvalidSampleRate;
     case siSpeakerVolume:
-    case siHardwareVolume:  gVolume = (long)p; SaveSettings(); return noErr;
+    case siHardwareVolume:  gVolume = (long)p; gDirty = 1; return noErr;
     case siSpeakerMute:
-    case siHardwareMute:    gMute = (short)(long)p; SaveSettings(); return noErr;
+    case siHardwareMute:    gMute = (short)(long)p; gDirty = 1; return noErr;
     default:
         return gMixer ? SoundComponentSetInfo(gMixer, source, selector, p) : siUnknownInfoType;
     }
@@ -319,9 +370,11 @@ static pascal ComponentResult Dispatch(ComponentParameters *cp, Handle storage)
                 ComponentInstance mixer = gMixer;
                 gMixer = 0;                     /* the timer stops asking first */
                 StopHardware();
+                SaveSettings();
                 return CloseMixerSoundComponent(mixer);
             }
             StopHardware();
+            SaveSettings();
         }
         return noErr;
     case kComponentCanDoSelect: {

@@ -19,9 +19,9 @@ data 'STR ' (128, purgeable) {
 };
 
 data 'vers' (1) {
-    $"01006001" $"0000"                     /* 1.0b1 */
-    $"05" "1.0b1"
-    $"29" "1.0b1, sound output for the iBook G4 2005"
+    $"01006002" $"0000"                     /* 1.0b2 */
+    $"05" "1.0b2"
+    $"29" "1.0b2, sound output for the iBook G4 2005"
 };
 
 data 'PPCc' (128, sysheap, locked) {
