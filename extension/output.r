@@ -19,5 +19,5 @@ data 'STR ' (128, purgeable) {
 };
 
 data 'PPCc' (128, sysheap, locked) {
-    $("iBookSound.pef")
+    $$read("iBookSound.pef")
 };
