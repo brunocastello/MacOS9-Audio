@@ -5,3 +5,6 @@ add_compile_options(-Wno-multichar -Wall)
 
 add_application(SoundTest tonetest/tonetest.c TYPE "APPL" CREATOR "SndT")
 target_link_libraries(SoundTest NameRegistryLib DriverServicesLib)
+
+add_application(SoundTree regdump/regdump.c TYPE "APPL" CREATOR "SndR")
+target_link_libraries(SoundTree NameRegistryLib)

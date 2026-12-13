@@ -6,6 +6,8 @@ The 12" iBook G4 (PowerBook6,7) has a TAS3004 codec that Mac OS 9 does not drive
 panel lists no output device.
 
 - `tonetest/`: plays a tone straight through the hardware.
+- `regdump/`: saves what OS 9 knows about the audio hardware.
+- `docs/DRIVER-ANALYSIS.md`: what Apple's sound plugins expect.
 - `docs/TECHNICAL.md`: what is known about the hardware and what was tried.
 
 GitHub Actions builds with [Retro68](https://github.com/autc04/Retro68).
