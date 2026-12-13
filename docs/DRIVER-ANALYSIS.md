@@ -25,3 +25,14 @@ At start it needs, or returns error -201:
 This machine's tree instead has `codec@6a` under `i2c/i2c-bus`, `compatible` = `tas3004`, and no `audio-gpio`
 properties. Missing entries could be added to the Name Registry by an extension, which holding Shift at
 startup would disable. Whether OS 9 has an I2C driver for this controller is not known yet.
+
+## What OS 9 actually lists (Sound Tree, 2026-12-13)
+
+- `i2s-a` has both things `I2SAudioPlugin` needs: `AAPL,address` (I2S, output DMA, input DMA) and `driver-ist`
+  (three interrupt set members).
+- The `mac-io` `i2c` node has **no** `AAPL,driver-name` or `driver-ref`: no Apple I2C driver is loaded for it,
+  so `SnapperPlugin` could not open one.
+- No `deq` entry, no `audio-gpio` properties, and the `sound` node has no `sound-objects`.
+
+Conclusion: Apple's route needs an I2C driver and a hand-built description of the hardware, with the boot hang
+still unexplained. An own Sound Manager output component needs none of that.
