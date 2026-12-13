@@ -23,7 +23,7 @@
 #define kBlocks      4
 #define kAllocSize   ((kBlocks + 1) * 4096L)    /* the blocks, then the DMA commands */
 #define kRate44100   0xAC440000UL
-#define kFullVolume  0x01000100L                /* left and right, 0x100 = full */
+#define kFullVolume  0x01000100L                /* right in the high word, left in the low; 0x100 = full */
 #define kPrefType    'iBkS'
 
 typedef struct { UInt16 reqCount, command; UInt32 address, dependent; UInt16 resCount, status; } Dbdma;
@@ -92,7 +92,7 @@ static void SaveSettings(void)
 /* ---- at interrupt time: fill the DMA ring, watch the headphone jack ---- */
 static void CopyFrames(SInt16 *out, long frames)
 {
-    long i, l = gMute ? 0 : (gVolume >> 16) & 0xFFFF, r = gMute ? 0 : gVolume & 0xFFFF;
+    long i, l = gMute ? 0 : gVolume & 0xFFFF, r = gMute ? 0 : (gVolume >> 16) & 0xFFFF;
     int stereo = gSource->numChannels == 2, wide = gSource->sampleSize == 16;
     if (l > 0x100) l = 0x100;
     if (r > 0x100) r = 0x100;

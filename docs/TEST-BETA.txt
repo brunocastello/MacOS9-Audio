@@ -1,0 +1,21 @@
+TESTE DA VERSAO 1.0b1 - iBook Sound
+
+Se o boot travar: ligue segurando Shift e tire "iBook Sound" da pasta Extensions.
+
+Antes
+1. Tire o "iBook Sound" antigo de Extensions (se estiver la) e reinicie.
+2. Expanda iBookSound.bin e SoundCheck.bin. Ponha o "iBook Sound" NOVO na mesa.
+3. Abra o SoundCheck. Tem que chegar em "done". Aperte Q e reinicie.
+   (O "unregister, result -3001" no fim do log e normal.)
+
+Instalar
+4. Arraste o "iBook Sound" para System Folder > Extensions e reinicie.
+   Nao abra o SoundCheck com a extensao instalada.
+
+Testar
+5. Antes de abrir o painel Sound, toque um video. Saiu som?
+6. O icone do arquivo e o icone na lista Output do painel Sound ficaram bons?
+7. Volume pela metade, reinicie. Continuou pela metade?
+8. Video tocando: conecte o fone e tire. O som trocou?
+9. Ouviu estalos, cortes no fim dos alertas ou algum outro problema?
+10. Virtual Memory On, reinicie, toque um video e use outros programas.

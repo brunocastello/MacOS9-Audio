@@ -23,8 +23,9 @@ add_custom_command(OUTPUT iBookSound.pef
     DEPENDS iBookSoundLib)
 add_custom_command(OUTPUT iBookSound.bin
     COMMAND ${REZ} ${REZ_FLAGS} ${CMAKE_CURRENT_SOURCE_DIR}/extension/output.r
+            ${CMAKE_CURRENT_SOURCE_DIR}/extension/icons.r
             -o "iBook Sound" --cc iBookSound.bin -t "thng" -c "iBkS"
-    DEPENDS iBookSound.pef ${CMAKE_CURRENT_SOURCE_DIR}/extension/output.r
+    DEPENDS iBookSound.pef ${CMAKE_CURRENT_SOURCE_DIR}/extension/output.r ${CMAKE_CURRENT_SOURCE_DIR}/extension/icons.r
     VERBATIM)
 add_custom_target(iBookSound ALL DEPENDS iBookSound.bin)
 

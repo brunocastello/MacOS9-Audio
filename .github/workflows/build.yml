@@ -40,16 +40,13 @@ jobs:
               tc=/Retro68-build/toolchain/powerpc-apple-macos/cmake/retroppc.toolchain.cmake
               cmake -S . -B /tmp/build -DCMAKE_TOOLCHAIN_FILE="$tc"
               cmake --build /tmp/build
-              cp /tmp/build/SoundTest.bin out/
-              cp /tmp/build/SoundTree.bin out/
-              cp /tmp/build/SoundOutput.bin out/
               cp /tmp/build/iBookSound.bin out/
               cp /tmp/build/SoundCheck.bin out/
             '
           ls -l out
           # the name the file gets on the Mac
           sudo chown -R "$(id -u)" out
-          python3 -I tools/mbname.py out/iBookSound.bin out/iBookSound.bin "iBook Sound"
+          python3 -I tools/mbname.py out/iBookSound.bin out/iBookSound.bin "iBook Sound" --custom-icon
 
       # MacBinary file: decode with StuffIt Expander on Mac OS 9.
       - uses: actions/upload-artifact@v4
