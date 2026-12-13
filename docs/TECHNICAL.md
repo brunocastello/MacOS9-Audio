@@ -597,3 +597,9 @@ reads `audio-gpio`, `audio-gpio-active-state`, `amp-mute` and `audio-hw-reset`. 
 speakers, with `headphone-mute` either way; with it low (`0x04`, as the firmware leaves it) silence. Sections
 3.2 and 5 assumed the opposite, and that was why nothing was heard. All nine codec writes were acknowledged
 and the looped DBDMA ran. Headphones: still to be sorted out.
+
+## Headphones (2026-12-13)
+
+**`headphone-mute` (0x6F) is also active LOW**: driven high (`0x05`) the headphones play, low or released they
+are silent. So: headphones in (`headphone-detect` bit 1 clear) = 0x6F high, 0x70 low; no jack = 0x6F low,
+0x70 high. Open: with the left channel alone only a thin whistle was heard, the right channel was full.
