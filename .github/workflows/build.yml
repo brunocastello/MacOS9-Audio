@@ -43,6 +43,7 @@ jobs:
               cp /tmp/build/SoundTest.bin out/
               cp /tmp/build/SoundTree.bin out/
               cp /tmp/build/SoundOutput.bin out/
+              cp /tmp/build/iBookSound.bin out/
             '
           ls -l out
 

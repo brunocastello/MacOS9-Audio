@@ -19,7 +19,7 @@
 #include <Sound.h>
 #include <NameRegistry.h>
 #include <DriverServices.h>
-#include "hardware.h"
+#include "../common/hardware.h"
 
 #define kBlockFrames 1024                       /* 23 ms; one memory page */
 #define kBlockBytes  (kBlockFrames * 4)
