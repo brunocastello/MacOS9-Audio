@@ -27,7 +27,8 @@
 #define kBlocks      4
 #define kAllocSize   ((kBlocks + 1) * 4096L)    /* the blocks, then the DMA commands */
 #define kRate44100   0xAC440000UL
-#define kFullVolume  0x01000100L                /* right in the high word, left in the low; 0x100 = full */
+/* volumes: right in the high word, left in the low; 0x100 = full */
+#define kCarefulVolume 0x00400040L              /* while the volume that was set is not known */
 #define kPrefType    'iBkS'
 
 typedef struct { UInt16 reqCount, command; UInt32 address, dependent; UInt16 resCount, status; } Dbdma;
@@ -50,7 +51,8 @@ static TMTask gTimer;
 static TimerUPP gTimerUPP = 0;
 static UInt8 gOldHp, gOldAmp;
 static int gPlugged = -1;
-static long gVolume = kFullVolume;
+static long gVolume = kCarefulVolume;
+static int gKnown = 0;                          /* gVolume is the one that was set, not a guess */
 static short gMute = 0;
 static int gDirty = 0;                          /* volume or mute changed and not yet saved */
 static int gSeen = -1, gSeenFor = 0;            /* the jack as last read, and for how many ticks */
@@ -60,6 +62,9 @@ static long gBlocks = 0, gWithSound = 0, gSwitches = 0;
 /* ---- is this the machine? ---- */
 static int IsOurMachine(void)
 {
+#ifdef SOUND_EMULATOR                           /* for the settings only: there is no such hardware */
+    return 1;
+#else
     RegEntryIter cookie;
     RegEntryID entry;
     Boolean done = false;
@@ -73,6 +78,7 @@ static int IsOurMachine(void)
         found = layout == 80;
     (void)RegistryEntryIterateDispose(&cookie);
     return found;
+#endif
 }
 
 /* ---- settings ---- */
@@ -106,14 +112,15 @@ static void FindKept(void)
 
 static void Keep(void)                          /* any level */
 {
-    if (!gKept) return;
+    if (!gKept || !gKnown) return;
     gKept->volume = gVolume;
     gKept->mute = gMute;
     gKept->valid = 1;
 }
 
-/* From the file once after startup, from memory after that: a file that cannot be read just then would
- * leave the volume at full. */
+/* From the file once, while the Mac starts, from memory after that. It used to be read when something first
+ * played; if that was at a wake from sleep and the file could not be read just then, the sound came at full
+ * volume until the next open. While it is not known: a low volume, never saved, and every open tries again. */
 /* The preference keeps the extension's old name, so that nobody's volume is lost. */
 static void LoadSettings(void)
 {
@@ -123,15 +130,18 @@ static void LoadSettings(void)
     if (gKept && gKept->valid) {
         gVolume = gKept->volume;
         gMute = (short)gKept->mute;
+        gKnown = 1;
         Note(kEvKept, gVolume);
         return;
     }
     h = NewHandle(sizeof(Settings));
+    gKnown = 0;
     if (h) {
         err = GetSoundPreference(kPrefType, (StringPtr)"\piBook Sound", h);
         if (err == noErr && GetHandleSize(h) >= (Size)sizeof(Settings)) {
             gVolume = ((Settings *)*h)->volume;
             gMute = ((Settings *)*h)->mute;
+            gKnown = 1;
             Keep();
             Note(kEvLoad, gVolume);
             DisposeHandle(h);
@@ -139,6 +149,7 @@ static void LoadSettings(void)
         }
         DisposeHandle(h);
     }
+    gVolume = kCarefulVolume;
     Note(kEvLoadFailed, err);
 }
 
@@ -147,7 +158,7 @@ static void LoadSettings(void)
 static void SaveSettings(void)
 {
     Handle h;
-    if (!gDirty) return;
+    if (!gDirty || !gKnown) return;
     gDirty = 0;
     h = NewHandle(sizeof(Settings));
     if (!h) return;
@@ -275,6 +286,9 @@ static int StartHardware(void)
     long n;
     int i;
 
+#ifdef SOUND_EMULATOR
+    return 0;
+#endif
     gBuffer = (UInt8 *)MemAllocatePhysicallyContiguous(kAllocSize, true);
     if (!gBuffer) return 0;
     gPrep.options = kIOLogicalRanges | kIOIsOutput;
@@ -382,7 +396,7 @@ static ComponentResult SetInfo(SoundSource source, OSType selector, void *p)
     case siNumberChannels:  return (long)p == 2 ? noErr : notEnoughHardwareErr;
     case siSampleRate:      return (UInt32)p == kRate44100 ? noErr : siInvalidSampleRate;
     case siSpeakerVolume:
-    case siHardwareVolume:  gVolume = (long)p; gDirty = 1; Keep(); Note(kEvVolume, gVolume); return noErr;
+    case siHardwareVolume:  gVolume = (long)p; gKnown = gDirty = 1; Keep(); Note(kEvVolume, gVolume); return noErr;
     case siSpeakerMute:
     case siHardwareMute:    gMute = (short)(long)p; gDirty = 1; Keep(); Note(kEvMute, gMute); return noErr;
     default:
@@ -416,9 +430,11 @@ static pascal ComponentResult Dispatch(ComponentParameters *cp, Handle storage)
 
     switch (what) {
     case kComponentRegisterSelect:              /* 0 = register me */
-        return IsOurMachine() ? 0 : 1;
+        if (!IsOurMachine()) return 1;
+        LoadSettings();
+        return 0;
     case kComponentOpenSelect:
-        if (gOpenCount++ == 0) LoadSettings();
+        if (gOpenCount++ == 0 || !gKnown) LoadSettings();
         return noErr;
     case kComponentCloseSelect:
         if (gOpenCount > 0) gOpenCount--;
