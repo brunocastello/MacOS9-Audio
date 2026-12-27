@@ -17,6 +17,8 @@
 #include <DriverServices.h>
 #include <MixedMode.h>
 #include <ShutDown.h>
+#include <Gestalt.h>
+#include <Events.h>
 #include "../common/hardware.h"
 #include "../common/diag.h"
 
@@ -74,15 +76,69 @@ static int IsOurMachine(void)
 }
 
 /* ---- settings ---- */
+static Kept *gKept = 0;
+
+static void Note(long what, long value)         /* any level */
+{
+    long i;
+    if (!gKept) return;
+    i = gKept->events++ % kKeptEvents;
+    gKept->event[i].ticks = TickCount();
+    gKept->event[i].what = what;
+    gKept->event[i].value = value;
+}
+
+static void FindKept(void)
+{
+    long at = 0;
+    Kept *k;
+    if (gKept) return;
+    if (Gestalt(kKeptSelector, &at) == noErr) {
+        if (at && ((Kept *)at)->size == sizeof(Kept)) gKept = (Kept *)at;
+        return;
+    }
+    k = (Kept *)NewPtrSysClear(sizeof(Kept));
+    if (!k) return;
+    k->size = sizeof(Kept);
+    if (NewGestaltValue(kKeptSelector, (long)k) == noErr) gKept = k;
+    else DisposePtr((Ptr)k);
+}
+
+static void Keep(void)                          /* any level */
+{
+    if (!gKept) return;
+    gKept->volume = gVolume;
+    gKept->mute = gMute;
+    gKept->valid = 1;
+}
+
+/* From the file once after startup, from memory after that: a file that cannot be read just then would
+ * leave the volume at full. */
 static void LoadSettings(void)
 {
-    Handle h = NewHandle(sizeof(Settings));
-    if (!h) return;
-    if (GetSoundPreference(kPrefType, (StringPtr)"\piBook Sound", h) == noErr && GetHandleSize(h) >= (Size)sizeof(Settings)) {
-        gVolume = ((Settings *)*h)->volume;
-        gMute = ((Settings *)*h)->mute;
+    Handle h;
+    OSErr err = memFullErr;
+    FindKept();
+    if (gKept && gKept->valid) {
+        gVolume = gKept->volume;
+        gMute = (short)gKept->mute;
+        Note(kEvKept, gVolume);
+        return;
     }
-    DisposeHandle(h);
+    h = NewHandle(sizeof(Settings));
+    if (h) {
+        err = GetSoundPreference(kPrefType, (StringPtr)"\piBook Sound", h);
+        if (err == noErr && GetHandleSize(h) >= (Size)sizeof(Settings)) {
+            gVolume = ((Settings *)*h)->volume;
+            gMute = ((Settings *)*h)->mute;
+            Keep();
+            Note(kEvLoad, gVolume);
+            DisposeHandle(h);
+            return;
+        }
+        DisposeHandle(h);
+    }
+    Note(kEvLoadFailed, err);
 }
 
 /* Allocates and writes a file: only from calls that can never come at interrupt time (the last close and
@@ -96,7 +152,7 @@ static void SaveSettings(void)
     if (!h) return;
     ((Settings *)*h)->volume = gVolume;
     ((Settings *)*h)->mute = gMute;
-    (void)SetSoundPreference(kPrefType, (StringPtr)"\piBook Sound", h);
+    Note(kEvSave, SetSoundPreference(kPrefType, (StringPtr)"\piBook Sound", h));
     DisposeHandle(h);
 }
 
@@ -325,9 +381,9 @@ static ComponentResult SetInfo(SoundSource source, OSType selector, void *p)
     case siNumberChannels:  return (long)p == 2 ? noErr : notEnoughHardwareErr;
     case siSampleRate:      return (UInt32)p == kRate44100 ? noErr : siInvalidSampleRate;
     case siSpeakerVolume:
-    case siHardwareVolume:  gVolume = (long)p; gDirty = 1; return noErr;
+    case siHardwareVolume:  gVolume = (long)p; gDirty = 1; Keep(); Note(kEvVolume, gVolume); return noErr;
     case siSpeakerMute:
-    case siHardwareMute:    gMute = (short)(long)p; gDirty = 1; return noErr;
+    case siHardwareMute:    gMute = (short)(long)p; gDirty = 1; Keep(); Note(kEvMute, gMute); return noErr;
     default:
         return gMixer ? SoundComponentSetInfo(gMixer, source, selector, p) : siUnknownInfoType;
     }

@@ -18,6 +18,7 @@
 #include <Resources.h>
 #include <Components.h>
 #include <Sound.h>
+#include <Gestalt.h>
 #include "../common/diag.h"
 
 #define kLines 16
@@ -95,6 +96,31 @@ static void SayDiag(const char *when)
     n = PutNum(l, Put(l, n, "  opens"), d.opens);
     n = PutNum(l, Put(l, n, "  data in system heap"), d.data >= d.sysStart && d.data < d.sysEnd);
     Emit(l, n);
+}
+
+/* what set the volume lately; asked before this program touches the driver */
+static void SayKept(void)
+{
+    static const char *kWhat[] = { "?", "from the file", "FILE NOT READ, result", "from memory", "volume set", "mute set", "saved, result" };
+    long at = 0, i, from;
+    Kept *k;
+    char l[130];
+    int n, j;
+    if (Gestalt(kKeptSelector, &at) != noErr || !at) { Say("no volume kept in memory"); return; }
+    k = (Kept *)at;
+    if (k->size != sizeof(Kept)) { Say("volume kept by another version"); return; }
+    SayN("ticks now", (long)TickCount());
+    from = k->events > kKeptEvents ? k->events - kKeptEvents : 0;
+    for (i = from; i < k->events; i++) {
+        long what = k->event[i % kKeptEvents].what, v = k->event[i % kKeptEvents].value;
+        n = PutNum(l, Put(l, 0, "  at"), (long)k->event[i % kKeptEvents].ticks);
+        n = Put(l, Put(l, n, "  "), kWhat[what > 0 && what < 7 ? what : 0]);
+        if (what == kEvLoad || what == kEvKept || what == kEvVolume) {
+            n = Put(l, n, " 0x");
+            for (j = 28; j >= 0; j -= 4) l[n++] = "0123456789ABCDEF"[(v >> j) & 15];
+        } else n = PutNum(l, n, v);
+        Emit(l, n);
+    }
 }
 
 static void Wait(long ticks)
@@ -272,6 +298,7 @@ int main(void)
     component = FindNextComponent(0, &want);
     installed = component != 0;
     Say("---- a new run ----");
+    SayKept();
     SayN("extension already installed", installed);
     if (!installed) {
         err = FSMakeFSSpec(gVRef, gDir, "\piBook Sound", &file);
