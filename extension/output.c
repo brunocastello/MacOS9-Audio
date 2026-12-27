@@ -17,6 +17,7 @@
 #include <DriverServices.h>
 #include <MixedMode.h>
 #include <ShutDown.h>
+#include <Power.h>
 #include <Gestalt.h>
 #include <Events.h>
 #include "../common/hardware.h"
@@ -119,8 +120,7 @@ static void Keep(void)                          /* any level */
 }
 
 /* From the file once, while the Mac starts, from memory after that. It used to be read when something first
- * played; if that was at a wake from sleep and the file could not be read just then, the sound came at full
- * volume until the next open. While it is not known: a low volume, never saved, and every open tries again. */
+ * played, and full volume was used if that failed. While it is not known: a low volume, never saved, and every open tries again. */
 /* The preference keeps the extension's old name, so that nobody's volume is lost. */
 static void LoadSettings(void)
 {
@@ -260,9 +260,47 @@ static pascal void OnShutDown(short stage)
 }
 static RoutineDescriptor gShutDownRD = BUILD_ROUTINE_DESCRIPTOR(uppShutDwnProcInfo, OnShutDown);
 
+/* The Sound Manager may keep the device open through a sleep. The codec loses its registers there and the DMA goes on
+ * afterwards, so the sound came back loud until the last user had left and the codec was set up anew. */
+static int gCodecLost = 0, gSleepInstalled = 0;
+static void RenewCodec(void)
+{
+#ifdef SOUND_EMULATOR
+    long failed = 0;
+#else
+    long failed = SetUpCodec();
+    if (failed) failed = SetUpCodec();
+#endif
+    gCodecLost = failed != 0;
+    gPlugged = -1;                              /* the timer sets the speaker and headphone lines again */
+    Note(kEvWake, failed);
+}
+static pascal long OnSleep(long message, SleepQRecPtr record)
+{
+    (void)record;
+    if ((short)message == sleepDemand) Note(kEvSleep, gOpenCount);
+    if ((short)message == sleepWakeUp) RenewCodec();
+    return 0;
+}
+static RoutineDescriptor gSleepRD = BUILD_ROUTINE_DESCRIPTOR(uppSleepQProcInfo, OnSleep);
+static SleepQRec gSleepQueue;
+static void WatchSleep(int on)
+{
+    if (on == gSleepInstalled) return;
+    gSleepInstalled = on;
+    if (!on) { SleepQRemove(&gSleepQueue); return; }
+    gSleepQueue.sleepQLink = 0;
+    gSleepQueue.sleepQType = slpQType;
+    gSleepQueue.sleepQProc = (SleepQUPP)&gSleepRD;
+    gSleepQueue.sleepQFlags = 0;
+    SleepQInstall(&gSleepQueue);
+}
+
 static void StopHardware(void)
 {
     long n;
+    WatchSleep(0);
+    gCodecLost = 0;
     if (gShutdownInstalled) { ShutDwnRemove((ShutDwnUPP)&gShutDownRD); gShutdownInstalled = 0; }
     if (gTimerUPP) {
         RmvTime((QElemPtr)&gTimer);
@@ -339,6 +377,7 @@ static int StartHardware(void)
     PrimeTime((QElemPtr)&gTimer, 5);
     ShutDwnInstall((ShutDwnUPP)&gShutDownRD, sdOnUnmount);
     gShutdownInstalled = 1;
+    WatchSleep(1);
     return 1;
 }
 
@@ -432,9 +471,16 @@ static pascal ComponentResult Dispatch(ComponentParameters *cp, Handle storage)
     case kComponentRegisterSelect:              /* 0 = register me */
         if (!IsOurMachine()) return 1;
         LoadSettings();
+#ifdef SOUND_EMULATOR                           /* that the notice gets through, both ways */
+        WatchSleep(1);
+        (void)CallUniversalProc((UniversalProcPtr)gSleepQueue.sleepQProc, uppSleepQProcInfo, (long)sleepDemand, &gSleepQueue);
+        (void)CallUniversalProc((UniversalProcPtr)gSleepQueue.sleepQProc, uppSleepQProcInfo, (long)sleepWakeUp, &gSleepQueue);
+        WatchSleep(0);
+#endif
         return 0;
     case kComponentOpenSelect:
         if (gOpenCount++ == 0 || !gKnown) LoadSettings();
+        if (gCodecLost) RenewCodec();
         return noErr;
     case kComponentCloseSelect:
         if (gOpenCount > 0) gOpenCount--;
