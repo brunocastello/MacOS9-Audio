@@ -1,6 +1,6 @@
-/* Sound Check: works the "iBook Sound" driver hard from an application, so that faults show up here.
+/* Sound Check: works the "Sound Support" driver hard from an application, so that faults show up here.
  *
- * With the extension installed it tests that one. Without it, it loads an "iBook Sound" file from the
+ * With the extension installed it tests that one. Without it, it loads an "Sound Support" file from the
  * desktop. Each step is written to "Check Log" on the desktop before it is taken, so after a crash the
  * last line tells where it stopped.
  *
@@ -301,8 +301,8 @@ int main(void)
     SayKept();
     SayN("extension already installed", installed);
     if (!installed) {
-        err = FSMakeFSSpec(gVRef, gDir, "\piBook Sound", &file);
-        SayN("find iBook Sound on the desktop, result", err);
+        err = FSMakeFSSpec(gVRef, gDir, "\pSound Support", &file);
+        SayN("find Sound Support on the desktop, result", err);
         if (err == noErr) resFile = FSpOpenResFile(&file, fsRdPerm);
         if (resFile != -1) {
             Say("register the component");

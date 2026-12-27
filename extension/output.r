@@ -1,6 +1,6 @@
 /* The component's description. Laid out by hand: ComponentResource, then ComponentResourceExtension and
  * one ComponentPlatformInfo (Components.h). 'sdev' 'iBkS' 'TPsn'. */
-data 'thng' (128, "iBook Sound", purgeable) {
+data 'thng' (128, "Sound Support", purgeable) {
     $"73646576" $"69426B53" $"5450736E"     /* type, subtype, manufacturer */
     $"80000000" $"00000000"                 /* wants the register message; mask */
     $"00000000" $"0000"                     /* no 68K code: PowerPC only, see below */

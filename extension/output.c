@@ -1,4 +1,4 @@
-/* "iBook Sound": a sound output for the 12" iBook G4 mid 2005 under Mac OS 9.
+/* "Sound Support" (until 1.0 "iBook Sound"): a sound output for the 12" iBook G4 mid 2005 under Mac OS 9.
  *
  * A Component Manager file (type 'thng') for the Extensions folder. It holds one 'sdev' component in
  * PowerPC code. The Sound Manager does the mixing with Apple's mixer; this plays the result through the
@@ -114,6 +114,7 @@ static void Keep(void)                          /* any level */
 
 /* From the file once after startup, from memory after that: a file that cannot be read just then would
  * leave the volume at full. */
+/* The preference keeps the extension's old name, so that nobody's volume is lost. */
 static void LoadSettings(void)
 {
     Handle h;

@@ -8,7 +8,7 @@
 > You are kindly invited to close this page and write your code line-by-line in `ed` or `vim`. Everyone else, enjoy!
 
 The 12" iBook G4 (PowerBook6,7) has a TAS3004 codec that Mac OS 9 does not drive, so the Sound control panel
-lists no output device. The **iBook Sound** extension adds one:
+lists no output device. The **Sound Support** extension adds one:
 
 - system, alert, video and program sound through the speakers
 - volume, mute and balance
