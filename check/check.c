@@ -101,7 +101,8 @@ static void SayDiag(const char *when)
 /* what set the volume lately; asked before this program touches the driver */
 static void SayKept(void)
 {
-    static const char *kWhat[] = { "?", "from the file", "FILE NOT READ, result", "from memory", "volume set", "mute set", "saved, result", "going to sleep, users", "awake, codec writes that failed" };
+    static const char *kWhat[] = { "?", "from the file", "FILE NOT READ, result", "from memory", "volume set", "mute set", "saved, result", "going to sleep, users", "awake, codec writes that failed",
+                                   "codec set up again, writes that failed" };
     long at = 0, i, from;
     Kept *k;
     char l[130];
@@ -114,7 +115,7 @@ static void SayKept(void)
     for (i = from; i < k->events; i++) {
         long what = k->event[i % kKeptEvents].what, v = k->event[i % kKeptEvents].value;
         n = PutNum(l, Put(l, 0, "  at"), (long)k->event[i % kKeptEvents].ticks);
-        n = Put(l, Put(l, n, "  "), kWhat[what > 0 && what < 9 ? what : 0]);
+        n = Put(l, Put(l, n, "  "), kWhat[what > 0 && what < 10 ? what : 0]);
         if (what == kEvLoad || what == kEvKept || what == kEvVolume) {
             n = Put(l, n, " 0x");
             for (j = 28; j >= 0; j -= 4) l[n++] = "0123456789ABCDEF"[(v >> j) & 15];

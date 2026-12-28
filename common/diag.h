@@ -11,7 +11,7 @@ typedef struct {
  * whenever nobody has it open. With the latest events, for SoundCheck to list. */
 #define kKeptSelector 'iBkV'
 #define kKeptEvents 24
-enum { kEvLoad = 1, kEvLoadFailed, kEvKept, kEvVolume, kEvMute, kEvSave, kEvSleep, kEvWake };
+enum { kEvLoad = 1, kEvLoadFailed, kEvKept, kEvVolume, kEvMute, kEvSave, kEvSleep, kEvWake, kEvLate };
 typedef struct {
     unsigned long size;
     long volume, valid;                 /* valid: 1 = volume and mute are worth having */

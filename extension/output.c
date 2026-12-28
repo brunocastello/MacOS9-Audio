@@ -228,10 +228,45 @@ static void Route(void)
     Write8(kAmpMute, now ? 0x04 : 0x05);
 }
 
+/* From the first block: the channel stopped, its command pointer set, and running again. */
+static void RunDma(void)
+{
+    long n;
+    gNextFill = 0;
+    Write32LE(kDmaOut + kDmaControl, ((kRun | kPause) << 16) | kPause);
+    for (n = 0; n < 400000 && (Read32LE(kDmaOut + kDmaStatus) & kActive); n++) {}
+    Write32LE(kDmaOut + kDmaControl, (kRun | kPause | kFlush | kWake) << 16);
+    Write32LE(kDmaOut + kDmaCmdHi, 0);
+    Write32LE(kDmaOut + kDmaCmdLo, gCmdPhys);
+    Write32LE(kDmaOut + kDmaControl, ((kRun | kWake) << 16) | (kRun | kWake));
+}
+
+/* Set up once more some time after a wake: at the wake itself it was not always enough, and only opening the device again
+ * helped. A setup takes a few ms on the I2C bus; gBusy keeps this one out of another. */
+static volatile int gBusy = 0;
+static int gCodecLost = 0;
+static UInt32 gAwakeAt = 0;                     /* 0: nothing left to do */
+static int gLate = 0;
+static void RenewLater(void)
+{
+    static const UInt16 kWhen[] = { 60, 240, 720 };     /* ticks after the wake */
+    long failed;
+    if (!gAwakeAt || gBusy || (SInt32)(TickCount() - gAwakeAt) < (SInt32)kWhen[gLate]) return;
+    gBusy = 1;
+    failed = SetUpCodec();
+    RunDma();
+    gBusy = 0;
+    gCodecLost = failed != 0;
+    gPlugged = -1;                              /* Route sets the lines again */
+    Note(kEvLate, failed);
+    if (++gLate == 3) gAwakeAt = 0;
+}
+
 static pascal void Tick(TMTaskPtr task)
 {
-    UInt32 at = Read32LE(kDmaOut + kDmaCmdLo) - gCmdPhys;
-    int playing = (int)(at / sizeof(Dbdma));
+    int playing;
+    if (gAwakeAt) RenewLater();
+    playing = (int)((Read32LE(kDmaOut + kDmaCmdLo) - gCmdPhys) / sizeof(Dbdma));
     if (playing >= kBlocks) playing = 0;
     while (gNextFill != playing) {              /* every block the hardware has finished with */
         FillBlock(gNextFill);
@@ -262,14 +297,17 @@ static RoutineDescriptor gShutDownRD = BUILD_ROUTINE_DESCRIPTOR(uppShutDwnProcIn
 
 /* The Sound Manager may keep the device open through a sleep. The codec loses its registers there and the DMA goes on
  * afterwards, so the sound came back loud until the last user had left and the codec was set up anew. */
-static int gCodecLost = 0, gSleepInstalled = 0;
+static int gSleepInstalled = 0;
 static void RenewCodec(void)
 {
 #ifdef SOUND_EMULATOR
     long failed = 0;
 #else
-    long failed = SetUpCodec();
+    long failed;
+    gBusy = 1;
+    failed = SetUpCodec();
     if (failed) failed = SetUpCodec();
+    gBusy = 0;
 #endif
     gCodecLost = failed != 0;
     gPlugged = -1;                              /* the timer sets the speaker and headphone lines again */
@@ -279,7 +317,12 @@ static pascal long OnSleep(long message, SleepQRecPtr record)
 {
     (void)record;
     if ((short)message == sleepDemand) Note(kEvSleep, gOpenCount);
-    if ((short)message == sleepWakeUp) RenewCodec();
+    if ((short)message == sleepWakeUp) {
+        gAwakeAt = 0;
+        RenewCodec();
+        gLate = 0;
+        gAwakeAt = TickCount() | 1;
+    }
     return 0;
 }
 static RoutineDescriptor gSleepRD = BUILD_ROUTINE_DESCRIPTOR(uppSleepQProcInfo, OnSleep);
@@ -301,6 +344,7 @@ static void StopHardware(void)
     long n;
     WatchSleep(0);
     gCodecLost = 0;
+    gAwakeAt = 0;
     if (gShutdownInstalled) { ShutDwnRemove((ShutDwnUPP)&gShutDownRD); gShutdownInstalled = 0; }
     if (gTimerUPP) {
         RmvTime((QElemPtr)&gTimer);
@@ -321,7 +365,6 @@ static void StopHardware(void)
 static int StartHardware(void)
 {
     THz zone;
-    long n;
     int i;
 
 #ifdef SOUND_EMULATOR
@@ -353,14 +396,8 @@ static int StartHardware(void)
     gCmd[kBlocks].dependent = Swap32(gCmdPhys);
     (void)FlushProcessorCache(kCurrentAddressSpaceID, gBuffer, kAllocSize);
 
-    gNextFill = 0;
     gLeft = 0;
-    Write32LE(kDmaOut + kDmaControl, ((kRun | kPause) << 16) | kPause);
-    for (n = 0; n < 400000 && (Read32LE(kDmaOut + kDmaStatus) & kActive); n++) {}
-    Write32LE(kDmaOut + kDmaControl, (kRun | kPause | kFlush | kWake) << 16);
-    Write32LE(kDmaOut + kDmaCmdHi, 0);
-    Write32LE(kDmaOut + kDmaCmdLo, gCmdPhys);
-    Write32LE(kDmaOut + kDmaControl, ((kRun | kWake) << 16) | (kRun | kWake));
+    RunDma();
     gPlugged = gSeen = -1;
     gBlocks = gWithSound = gSwitches = 0;
     Route();
