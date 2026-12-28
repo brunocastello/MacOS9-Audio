@@ -46,7 +46,7 @@ jobs:
           ls -l out
           # the name the file gets on the Mac
           sudo chown -R "$(id -u)" out
-          python3 -I tools/mbname.py out/iBookSound.bin out/iBookSound.bin "Sound Support" --custom-icon
+          python3 -I tools/mbname.py out/iBookSound.bin out/SoundSupport.bin "Sound Support" --custom-icon; rm out/iBookSound.bin
 
       # MacBinary file: decode with StuffIt Expander on Mac OS 9.
       - uses: actions/upload-artifact@v4

@@ -13,6 +13,7 @@ lists no output device. The **Sound Support** extension adds one:
 - system, alert, video and program sound through the speakers
 - volume, mute and balance
 - switching to headphones when they are plugged in
+- the volume survives sleep (with [Sleep Support](https://github.com/brunocastello/MacOS9-Sleep))
 
 Output only: no microphone or line input.
 
